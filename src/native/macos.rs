@@ -1451,21 +1451,21 @@ where
     // Basically reimplementing msg_send![ns_app, run] here
     let distant_future: ObjcId = msg_send![class!(NSDate), distantFuture];
     let distant_past: ObjcId = msg_send![class!(NSDate), distantPast];
-    let frame_pacer = if conf.platform.blocking_event_loop {
-        None
-    } else {
-        FramePacer::new()
-    };
+    let frame_pacer = FramePacer::new();
     let mut done = false;
     while !(done || crate::native_display().lock().unwrap().quit_ordered) {
 
-        // Wait at the top for just in time rendering
-        if let Some(frame_pacer) = frame_pacer.as_ref() {
-            frame_pacer.wait_next_frame(Duration::from_millis(50));
-        }
-
+        // Before the wait, so an update asked for with `schedule_update` is paced too
         while let Ok(request) = display.native_requests.try_recv() {
             display.process_request(request);
+        }
+
+        // Wait at the top for just in time rendering, unless blocking on events
+        let block_on_wait = conf.platform.blocking_event_loop && !display.update_requested;
+        if !block_on_wait {
+            if let Some(frame_pacer) = frame_pacer.as_ref() {
+                frame_pacer.wait_next_frame(Duration::from_millis(50));
+            }
         }
 
         {
@@ -1475,7 +1475,6 @@ where
             }
         }
 
-        let block_on_wait = conf.platform.blocking_event_loop && !display.update_requested;
         if block_on_wait {
             let event: ObjcId = msg_send![ns_app, nextEventMatchingMask: NSEventMask::NSAnyEventMask untilDate: distant_future inMode:NSDefaultRunLoopMode dequeue:YES];
 
