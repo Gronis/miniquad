@@ -1454,6 +1454,9 @@ where
     let frame_pacer = FramePacer::new();
     let mut done = false;
     while !(done || crate::native_display().lock().unwrap().quit_ordered) {
+        // `[NSApp run]` drains a pool each turn. Without one, every autoreleased
+        // object (NSEvent, Metal command buffer, render pass descriptor) leaks.
+        let pool = objc_autoreleasePoolPush();
 
         // Before the wait, so an update asked for with `schedule_update` is paced too
         while let Ok(request) = display.native_requests.try_recv() {
@@ -1499,5 +1502,6 @@ where
             perform_redraw(&mut display, conf.platform.apple_gfx_api, false);
         }
 
+        objc_autoreleasePoolPop(pool);
     }
 }

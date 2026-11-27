@@ -71,6 +71,12 @@ extern "C" {
     pub static _NSConcreteBogusBlock: [*const c_void; 32];
 }
 
+#[link(name = "objc", kind = "dylib")]
+extern "C" {
+    pub fn objc_autoreleasePoolPush() -> *mut c_void;
+    pub fn objc_autoreleasePoolPop(pool: *mut c_void);
+}
+
 #[link(name = "Foundation", kind = "framework")]
 extern "C" {
     pub static NSRunLoopCommonModes: ObjcId;
